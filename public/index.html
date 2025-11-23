@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Student Management Dashboard</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root{
+      --bg:#f6f8fb; --card:#ffffff; --accent:#4f46e5; --muted:#6b7280;
+    }
+    body{ font-family: Inter, system-ui, Arial; margin:0; background:var(--bg); color:#111; }
+    .container{ max-width:1200px; margin:28px auto; padding:20px; }
+    header{ display:flex; gap:16px; align-items:center; justify-content:space-between; margin-bottom:18px; }
+    h1{ margin:0; font-size:20px; }
+    .controls{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    button{ background:var(--accent); color:#fff; border:none; padding:8px 12px; border-radius:8px; cursor:pointer; }
+    button.secondary{ background:#eef2ff; color:var(--accent); border:1px solid rgba(79,70,229,0.12); }
+    .card-row{ display:grid; grid-template-columns: repeat(4,1fr); gap:12px; margin:18px 0; }
+    .card{ background:var(--card); padding:14px; border-radius:10px; box-shadow: 0 1px 2px rgba(16,24,40,0.03); }
+    .card small{ color:var(--muted); display:block; margin-bottom:8px; }
+    .main{ display:grid; grid-template-columns: 1fr 380px; gap:16px; align-items:start; }
+    .panel{ background:var(--card); padding:14px; border-radius:10px; box-shadow: 0 1px 2px rgba(16,24,40,0.03); }
+    .search-row{ display:flex; gap:8px; margin-bottom:12px; }
+    input[type="text"], input[type="number"], select { padding:8px 10px; border-radius:8px; border:1px solid #e6e9ef; flex:1; }
+    table{ width:100%; border-collapse: collapse; font-size:14px; }
+    th, td{ padding:8px 10px; border-bottom:1px solid #f1f3f6; text-align:left; }
+    th{ background:transparent; color:var(--muted); cursor:pointer; user-select:none; }
+    .muted{ color:var(--muted); font-size:13px; }
+    .small{ font-size:13px; }
+    .chart-wrap{ height:260px; }
+    .controls-group{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+    .footer-actions{ display:flex; gap:8px; margin-top:12px; justify-content:flex-end; }
+    @media (max-width:980px){ .card-row{ grid-template-columns: repeat(2,1fr); } .main{ grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>📊 Student Management Dashboard</h1>
+        <div class="muted small">View, analyze and filter the student dataset</div>
+      </div>
+
+      <div class="controls">
+        <button id="seedBtn">Seed 50 Students</button>
+        <button id="refreshBtn" class="secondary">Refresh Data</button>
+      </div>
+    </header>
+
+    <!-- Analytics cards -->
+    <section class="card-row" id="analyticsCards">
+      <div class="card">
+        <small>Total Students</small>
+        <div id="cardCount" style="font-weight:700; font-size:18px">—</div>
+        <div class="muted small">Total documents in collection</div>
+      </div>
+
+      <div class="card">
+        <small>Average Grade</small>
+        <div id="cardAvg" style="font-weight:700; font-size:18px">—</div>
+        <div class="muted small">Average of `grade` field</div>
+      </div>
+
+      <div class="card">
+        <small>Min Grade</small>
+        <div id="cardMin" style="font-weight:700; font-size:18px">—</div>
+        <div class="muted small">Minimum grade</div>
+      </div>
+
+      <div class="card">
+        <small>Max Grade</small>
+        <div id="cardMax" style="font-weight:700; font-size:18px">—</div>
+        <div class="muted small">Maximum grade</div>
+      </div>
+    </section>
+
+    <div class="main">
+      <!-- left: table & controls -->
+      <div>
+        <div class="panel">
+          <div class="search-row">
+            <input id="searchInput" type="text" placeholder="Search by name..." />
+            <select id="deptFilter">
+              <option value="">All departments</option>
+              <option value="CSE">CSE</option>
+              <option value="ECE">ECE</option>
+              <option value="MECH">MECH</option>
+              <option value="CIVIL">CIVIL</option>
+              <option value="EEE">EEE</option>
+            </select>
+            <input id="limitInput" type="number" min="1" placeholder="Limit" style="width:120px" />
+            <input id="skipInput" type="number" min="0" placeholder="Skip" style="width:120px" />
+            <button id="applyLimitSkip" class="secondary">Apply</button>
+          </div>
+
+          <div class="controls-group">
+            <input id="thresholdInput" type="number" placeholder="Threshold grade" style="width:160px" />
+            <button id="applyThreshold">Threshold</button>
+
+            <select id="sortSelect" style="width:160px">
+              <option value="">Sort: default</option>
+              <option value="name_asc">Name ↑</option>
+              <option value="name_desc">Name ↓</option>
+              <option value="grade_desc">Grade ↓</option>
+              <option value="grade_asc">Grade ↑</option>
+            </select>
+          </div>
+
+          <div style="overflow:auto; max-height:520px">
+            <table id="studentsTable">
+              <thead>
+                <tr>
+                  <th data-col="name">Name</th>
+                  <th data-col="age">Age</th>
+                  <th data-col="department">Department</th>
+                  <th data-col="grade">Grade</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="footer-actions">
+            <button id="downloadCsv" class="secondary">Download CSV</button>
+            <div class="muted small" id="tableCount" style="align-self:center"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- right: chart + threshold result -->
+      <aside>
+        <div class="panel chart-wrap">
+          <canvas id="gradeChart"></canvas>
+        </div>
+
+        <div style="height:12px"></div>
+
+        <div class="panel" id="thresholdPanel">
+          <small>Threshold Result</small>
+          <div id="thresholdResult" style="margin-top:8px" class="small muted">No threshold applied</div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+<script>
+/*
+  Advanced Dashboard JS
+  - Base API path assumes your server exposes:
+    GET  /api/students
+    GET  /api/students/analytics
+    GET  /api/students/limit/:num
+    GET  /api/students/skip/:num
+    GET  /api/students/threshold/:value
+    POST /api/students/seed
+  - Dashboard expects server at same origin (http://localhost:3000).
+*/
+
+const BASE = '/api/students';
+let studentsCache = [];   // local cache for UI operations
+let chart = null;
+
+async function fetchJSON(url, opts){
+  const res = await fetch(url, opts);
+  if(!res.ok) throw new Error('Request failed: ' + res.status);
+  return res.json();
+}
+
+async function loadAll(){
+  try{
+    const data = await fetchJSON(BASE);
+    studentsCache = Array.isArray(data) ? data : [];
+    renderTable(studentsCache);
+    updateTableCount(studentsCache.length);
+    updateChart(studentsCache);
+  }catch(err){
+    console.error(err);
+    alert('Failed to load students: ' + err.message);
+  }
+}
+
+async function loadAnalytics(){
+  try{
+    const a = await fetchJSON(BASE + '/analytics');
+    document.getElementById('cardCount').innerText = a.count ?? 0;
+    document.getElementById('cardAvg').innerText = a.avgGrade ? Number(a.avgGrade).toFixed(2) : '—';
+    document.getElementById('cardMin').innerText = a.minGrade ?? '—';
+    document.getElementById('cardMax').innerText = a.maxGrade ?? '—';
+  }catch(err){
+    console.error(err);
+  }
+}
+
+function renderTable(data){
+  const tbody = document.querySelector('#studentsTable tbody');
+  tbody.innerHTML = '';
+  for(const s of data){
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${escapeHtml(s.name)}</td>
+      <td>${s.age ?? '-'}</td>
+      <td>${escapeHtml(s.department)}</td>
+      <td>${s.grade ?? '-'}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+function escapeHtml(str){
+  if(!str) return '';
+  return String(str).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  })[c]);
+}
+
+function updateTableCount(n){
+  document.getElementById('tableCount').innerText = `${n} rows`;
+}
+
+function applyFiltersAndSort(){
+  let data = studentsCache.slice();
+
+  const nameQ = document.getElementById('searchInput').value.trim().toLowerCase();
+  const dept = document.getElementById('deptFilter').value;
+  if(nameQ) data = data.filter(s => (s.name || '').toLowerCase().includes(nameQ));
+  if(dept) data = data.filter(s => s.department === dept);
+
+  const sortVal = document.getElementById('sortSelect').value;
+  if(sortVal){
+    if(sortVal === 'name_asc') data.sort((a,b)=> (a.name||'').localeCompare(b.name||''));
+    if(sortVal === 'name_desc') data.sort((a,b)=> (b.name||'').localeCompare(a.name||''));
+    if(sortVal === 'grade_asc') data.sort((a,b)=> (a.grade||0) - (b.grade||0));
+    if(sortVal === 'grade_desc') data.sort((a,b)=> (b.grade||0) - (a.grade||0));
+  }
+
+  renderTable(data);
+  updateTableCount(data.length);
+}
+
+/* Limit & Skip apply via API for demonstration */
+document.getElementById('applyLimitSkip').addEventListener('click', async ()=>{
+  const limit = parseInt(document.getElementById('limitInput').value || 0,10);
+  const skip = parseInt(document.getElementById('skipInput').value || 0,10);
+
+  try{
+    // If both specified, fetch limit then skip on the result (simple approach):
+    if(limit && !skip){
+      const res = await fetchJSON(BASE + '/limit/' + limit);
+      renderTable(res); updateTableCount(res.length);
+    } else if(skip && !limit){
+      const res = await fetchJSON(BASE + '/skip/' + skip);
+      renderTable(res); updateTableCount(res.length);
+    } else if(limit && skip){
+      // If both provided, best to fetch all and slice on client:
+      const res = await fetchJSON(BASE);
+      const sliced = res.slice(skip, skip + limit);
+      renderTable(sliced); updateTableCount(sliced.length);
+    } else {
+      // nothing: reload full
+      loadAll(); loadAnalytics();
+    }
+  }catch(err){
+    alert('Limit/Skip failed: ' + err.message);
+  }
+});
+
+/* Threshold button uses backend threshold endpoint */
+document.getElementById('applyThreshold').addEventListener('click', async ()=>{
+  const val = document.getElementById('thresholdInput').value;
+  if(val === '') { alert('Enter threshold'); return; }
+  try{
+    const res = await fetchJSON(BASE + '/threshold/' + val);
+    const above = res.above || [];
+    const below = res.below || [];
+    document.getElementById('thresholdResult').innerHTML = `
+      <div><strong>Above (${above.length}):</strong> ${above.map(s=>escapeHtml(s.name)).join(', ') || '—'}</div>
+      <div style="margin-top:8px"><strong>Below (${below.length}):</strong> ${below.map(s=>escapeHtml(s.name)).join(', ') || '—'}</div>
+    `;
+  }catch(err){
+    alert('Threshold request failed: ' + err.message);
+  }
+});
+
+/* Seed button */
+document.getElementById('seedBtn').addEventListener('click', async ()=>{
+  if(!confirm('This will delete any existing students and insert 50 sample students. Continue?')) return;
+  try{
+    const res = await fetchJSON(BASE + '/seed', { method: 'POST' });
+    alert(res.message || 'Seed completed');
+    await refreshAll();
+  }catch(err){
+    alert('Seed failed: ' + err.message);
+  }
+});
+
+document.getElementById('refreshBtn').addEventListener('click', refreshAll);
+async function refreshAll(){
+  await Promise.all([loadAll(), loadAnalytics()]);
+}
+
+/* Search & filters */
+document.getElementById('searchInput').addEventListener('input', applyFiltersAndSort);
+document.getElementById('deptFilter').addEventListener('change', applyFiltersAndSort);
+document.getElementById('sortSelect').addEventListener('change', applyFiltersAndSort);
+
+/* CSV download */
+document.getElementById('downloadCsv').addEventListener('click', ()=>{
+  const rows = [];
+  const cols = ['name','age','department','grade'];
+  rows.push(cols.join(','));
+  const tbody = document.querySelectorAll('#studentsTable tbody tr');
+  tbody.forEach(tr => {
+    const cells = [...tr.querySelectorAll('td')].map(td => `"${td.textContent.replace(/"/g,'""')}"`);
+    rows.push(cells.join(','));
+  });
+  const csv = rows.join('\\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'students.csv'; a.click();
+  URL.revokeObjectURL(url);
+});
+
+/* Chart: grade distribution */
+function updateChart(data){
+  // build buckets 0-9,10-19,...,90-100
+  const buckets = new Array(10).fill(0);
+  for(const s of data){
+    const g = Number(s.grade) || 0;
+    const idx = Math.min(9, Math.floor(g/10));
+    buckets[idx]++;
+  }
+  const labels = ['0-9','10-19','20-29','30-39','40-49','50-59','60-69','70-79','80-89','90-100'];
+  const ctx = document.getElementById('gradeChart').getContext('2d');
+  if(chart) chart.destroy();
+  chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Students count',
+        data: buckets,
+        backgroundColor: 'rgba(79,70,229,0.8)'
+      }]
+    },
+    options: {
+      responsive:true,
+      plugins:{ legend:{ display:false } },
+      scales: { y:{ beginAtZero:true, ticks:{ stepSize:1 } } }
+    }
+  });
+}
+
+/* initial load */
+(async function init(){
+  await refreshAll();
+})();
+</script>
+</body>
+</html>
